@@ -3,7 +3,9 @@ import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 // import { styled } from 'nativewind'; // v4 uses classes directly
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import SymptomModal from '../../components/SymptomModal';
+import { getAllLogs } from '../../utils/storage';
 
 // Configure Turkish Locale
 LocaleConfig.locales['tr'] = {
@@ -21,17 +23,36 @@ LocaleConfig.defaultLocale = 'tr';
 export default function CalendarScreen() {
     const router = useRouter();
     const [selectedDate, setSelectedDate] = useState('');
+    const [modalVisible, setModalVisible] = useState(false);
+    const [markedDates, setMarkedDates] = useState<any>({});
+    const [logs, setLogs] = useState<any>({});
 
-    // Mock markers
-    const markedDates = {
-        '2025-12-01': { startingDay: true, color: '#FF8FAB', textColor: 'white' },
-        '2025-12-02': { color: '#FF8FAB', textColor: 'white' },
-        '2025-12-03': { color: '#FF8FAB', textColor: 'white' },
-        '2025-12-04': { color: '#FF8FAB', textColor: 'white' },
-        '2025-12-05': { endingDay: true, color: '#FF8FAB', textColor: 'white' },
-        '2025-12-15': { marked: true, dotColor: 'blue', activeOpacity: 0 }, // Ovulation
-        '2025-12-29': { startingDay: true, color: '#FF8FAB', textColor: 'white' }, // Predicted
+    useEffect(() => {
+        loadLogs();
+    }, []);
+
+    const loadLogs = async () => {
+        const allLogs = await getAllLogs();
+        setLogs(allLogs);
+
+        const newMarkedDates: any = {};
+        Object.values(allLogs).forEach((log: any) => {
+            let dotColor = 'blue';
+            if (log.isPeriodStart) {
+                newMarkedDates[log.date] = { startingDay: true, color: '#FF8FAB', textColor: 'white' };
+            } else if (log.symptoms.length > 0) {
+                newMarkedDates[log.date] = { marked: true, dotColor: 'orange' };
+            }
+        });
+        setMarkedDates(newMarkedDates);
     };
+
+    const handleDayPress = (day: any) => {
+        setSelectedDate(day.dateString);
+        setModalVisible(true);
+    };
+
+    const selectedLog = logs[selectedDate];
 
     return (
         <SafeAreaView className="flex-1 bg-background">
@@ -44,13 +65,10 @@ export default function CalendarScreen() {
 
             <View className="p-4 bg-white rounded-b-3xl shadow-sm">
                 <Calendar
-                    onDayPress={day => {
-                        setSelectedDate(day.dateString);
-                        // router.push({ pathname: '/symptoms', params: { date: day.dateString }});
-                    }}
+                    onDayPress={handleDayPress}
                     markedDates={{
                         ...markedDates,
-                        [selectedDate]: { selected: true, disableTouchEvent: true, selectedDotColor: 'orange' }
+                        [selectedDate]: { ...markedDates[selectedDate], selected: true, selectedDotColor: 'orange' }
                     }}
                     theme={{
                         backgroundColor: '#ffffff',
@@ -79,17 +97,37 @@ export default function CalendarScreen() {
 
             <View className="p-6">
                 <Text className="text-lg font-bold text-text mb-4">
-                    {selectedDate ? `${selectedDate} Seçildi` : 'Bir tarih seçin'}
+                    {selectedDate ? `${selectedDate}` : 'Bir tarih seçin'}
                 </Text>
-                {/* Log summary would go here */}
-                {selectedDate === '2025-12-01' && (
+
+                {selectedLog ? (
                     <View className="bg-white p-4 rounded-xl shadow-sm">
-                        <Text className="text-accent font-bold">Regl Başlangıcı</Text>
-                        <Text className="text-text mt-2">Ağrı: Orta</Text>
-                        <Text className="text-text">Ruh Hali: Yorgun</Text>
+                        {selectedLog.isPeriodStart && (
+                            <Text className="text-accent font-bold mb-2">🩸 Regl Başlangıcı</Text>
+                        )}
+                        {selectedLog.flowLevel && (
+                            <Text className="text-text mb-1">Akıntı: {selectedLog.flowLevel}</Text>
+                        )}
+                        {selectedLog.symptoms.length > 0 && (
+                            <Text className="text-text mb-1">Semptomlar: {selectedLog.symptoms.join(', ')}</Text>
+                        )}
+                        {selectedLog.note && (
+                            <Text className="text-gray-500 italic mt-2">"{selectedLog.note}"</Text>
+                        )}
                     </View>
+                ) : (
+                    <Text className="text-gray-400">Bu tarih için kayıt yok.</Text>
                 )}
             </View>
+
+            {selectedDate !== '' && (
+                <SymptomModal
+                    visible={modalVisible}
+                    onClose={() => setModalVisible(false)}
+                    date={new Date(selectedDate)}
+                    onSave={loadLogs}
+                />
+            )}
         </SafeAreaView>
     );
 }

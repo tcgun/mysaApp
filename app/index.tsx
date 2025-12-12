@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 // import { styled } from 'nativewind';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { calculateCyclePredictions, getPhaseDescription } from '../utils/cycleCalculator';
+import { getUserProfile } from '../utils/storage';
 import { useState, useEffect } from 'react';
 
 // Mock data (Normally comes from AsyncStorage/Firestore)
@@ -13,20 +14,30 @@ const MOCK_USER_SETTINGS = {
 };
 
 export default function Home() {
+    const [userProfile, setUserProfile] = useState<any>(null);
     const [prediction, setPrediction] = useState<any>(null);
 
     useEffect(() => {
-        // In real app, fetch from storage here
-        try {
-            const pred = calculateCyclePredictions(
-                MOCK_USER_SETTINGS.lastPeriodDate,
-                MOCK_USER_SETTINGS.cycleLength,
-                MOCK_USER_SETTINGS.periodLength
-            );
-            setPrediction(pred);
-        } catch (e) {
-            console.error(e);
-        }
+        const loadData = async () => {
+            const profile = await getUserProfile();
+            if (profile) {
+                setUserProfile(profile);
+                const pred = calculateCyclePredictions(
+                    new Date(profile.lastPeriodStart),
+                    profile.cycleDuration,
+                    profile.periodDuration
+                );
+                setPrediction(pred);
+            } else {
+                const pred = calculateCyclePredictions(
+                    new Date(MOCK_USER_SETTINGS.lastPeriodDate),
+                    MOCK_USER_SETTINGS.cycleLength,
+                    MOCK_USER_SETTINGS.periodLength
+                );
+                setPrediction(pred);
+            }
+        };
+        loadData();
     }, []);
 
     if (!prediction) return null;
@@ -41,7 +52,7 @@ export default function Home() {
                 <View className="flex-row justify-between items-center mb-8">
                     <View>
                         <Text className="text-text text-lg">Merhaba,</Text>
-                        <Text className="text-2xl font-bold text-accent">Kullanıcı</Text>
+                        <Text className="text-2xl font-bold text-accent">{userProfile?.name || 'Kullanıcı'}</Text>
                     </View>
                     <Link href="/profile" asChild>
                         <TouchableOpacity className="bg-white p-2 rounded-full shadow-sm">

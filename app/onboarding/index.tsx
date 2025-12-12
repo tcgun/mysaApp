@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ONBOARDING_SLIDES, OnboardingStep } from './constants';
+import { ONBOARDING_SLIDES, OnboardingStep } from './_constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
-// import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveUserProfile } from '../../utils/storage';
+import { UserProfile } from '../../types';
 
 export default function OnboardingScreen() {
     const router = useRouter();
@@ -35,9 +36,20 @@ export default function OnboardingScreen() {
         } else if (step === 'cycle_setup') {
             setStep('notifications');
         } else if (step === 'notifications') {
-            // TODO: Implement AsyncStorage or Firestore save here when dependencies are fixed
-            console.log("Onboarding completed", { cycleLength, periodLength, termsAccepted });
-            router.replace('/');
+            const profile: UserProfile = {
+                name: "Kullanıcı", // Default name for now
+                cycleDuration: cycleLength,
+                periodDuration: periodLength,
+                lastPeriodStart: lastPeriodDate.toISOString()
+            };
+
+            const success = await saveUserProfile(profile);
+            if (success) {
+                console.log("Onboarding completed & saved", profile);
+                router.replace('/');
+            } else {
+                Alert.alert("Hata", "Veriler kaydedilirken bir sorun oluştu.");
+            }
         }
     };
 
