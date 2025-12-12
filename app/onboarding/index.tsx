@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ONBOARDING_SLIDES, OnboardingStep } from './_constants';
+import { ONBOARDING_SLIDES, OnboardingStep } from './data';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { saveUserProfile } from '../../utils/storage';
 import { UserProfile } from '../../types';
